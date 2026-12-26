@@ -8,7 +8,7 @@
   <link rel="icon" href="assets/box-closed.png" type="image/png">
   <link rel="preload" href="assets/LibertinusSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="style.css">
-  <script src="script.js" defer></script>
+  <script src="script.js?v=107069f" defer></script>
 </head>
 <body>
   <main class="stage" data-state="closed" aria-label="Поздравительная колода">
@@ -66,7 +66,7 @@
     <section class="video-screen" hidden aria-label="Видео-предсказание">
       <button class="back" type="button" aria-label="Вернуться к картам">← <span>К картам</span></button>
       <div class="video-frame">
-        <video playsinline webkit-playsinline controls preload="metadata"></video>
+        <video muted playsinline webkit-playsinline controls preload="metadata"></video>
         <div class="video-loading" role="status" hidden>Загружаем видео…</div>
         <button class="play-button" type="button" hidden>Смотреть видео</button>
         <div class="video-error" role="alert" hidden>
