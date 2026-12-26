@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#063c38">
+  <title>Поздравление-предсказание для нашей Ани</title>
+  <link rel="icon" href="assets/box-closed.png" type="image/png">
+  <link rel="preload" href="assets/LibertinusSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="stage" data-state="closed" aria-label="Поздравительная колода">
+    <div class="deck">
+      <div class="pack">
+        <img class="pack-image open-back" src="assets/box-open.png" alt="" draggable="false">
+        <img class="pack-image open-stack" src="assets/box-open.png" alt="" draggable="false">
+        <img class="pack-image open-front" src="assets/box-open.png" alt="" draggable="false">
+        <img class="pack-image closed-box" src="assets/box-closed.png" alt="" draggable="false">
+        <button class="open-button" type="button" aria-label="Открыть поздравительную колоду"></button>
+        <button class="pull-button" type="button" aria-label="Потянуть карту" hidden>
+          <span class="pull-cue" aria-hidden="true">↑</span>
+        </button>
+      </div>
+    </div>
+    <div class="spread" aria-label="Выбери предсказание" inert>
+      <button class="card card--illustrated" data-card="liza" type="button">
+        <span class="card-face">
+          <img class="card-art" src="assets/liza-card.png" alt="Бордово-чёрная карта с портретом Лизы и золотым тиснением" draggable="false">
+        </span>
+        <span class="card-label"><span class="card-name">Лиза</span><span class="card-nickname">Поселковая лесная ведьма</span></span>
+      </button>
+      <button class="card card--illustrated" data-card="polya" type="button">
+        <span class="card-face">
+          <img class="card-art" src="assets/polya-card-burgundy.png" alt="Бордово-чёрная карта с портретом Поли и золотым тиснением" draggable="false">
+        </span>
+        <span class="card-label"><span class="card-name">Поля</span><span class="card-nickname">Бабка Шептуха</span></span>
+      </button>
+      <button class="card card--illustrated" data-card="nina" type="button">
+        <span class="card-face">
+          <span class="portrait-artwork">
+            <img class="card-art" src="assets/nina-card-refined.png" alt="Бордово-чёрная карта с портретом Нины и золотым тиснением" draggable="false">
+            <span class="portrait-overlay" aria-hidden="true"><span class="portrait-patch"><img src="assets/nina-portrait-original.png" alt="" draggable="false"></span></span>
+            <span class="portrait-overlay portrait-overlay--mirrored" aria-hidden="true"><span class="portrait-patch"><img src="assets/nina-portrait-original.png" alt="" draggable="false"></span></span>
+          </span>
+        </span>
+        <span class="card-label"><span class="card-name">Нина</span><span class="card-nickname">Тестировщик судьбы</span></span>
+      </button>
+      <button class="card card--illustrated" data-card="yulia" type="button">
+        <span class="card-face">
+          <span class="portrait-artwork">
+            <img class="card-art" src="assets/yulia-card.png" alt="Бордово-чёрная карта с портретом Юли и золотым тиснением" draggable="false">
+            <span class="portrait-overlay" aria-hidden="true"><span class="portrait-patch"><img src="assets/yulia-portrait-original.jpg" alt="" draggable="false"></span></span>
+            <span class="portrait-overlay portrait-overlay--mirrored" aria-hidden="true"><span class="portrait-patch"><img src="assets/yulia-portrait-original.jpg" alt="" draggable="false"></span></span>
+          </span>
+        </span>
+        <span class="card-label"><span class="card-name">Юля</span><span class="card-nickname">Жрица-Мудрица</span></span>
+      </button>
+    </div>
+    <button class="hint" type="button">
+      <span class="hint-arrow" aria-hidden="true">↑</span>
+      <span class="hint-text">Открой поздравительную колоду</span>
+      <span class="hint-alternative">или нажми</span>
+    </button>
+    <section class="video-screen" hidden aria-label="Видео-предсказание">
+      <button class="back" type="button" aria-label="Вернуться к картам">← <span>К картам</span></button>
+      <div class="video-frame">
+        <video playsinline webkit-playsinline controls preload="metadata"></video>
+        <div class="video-loading" role="status" hidden>Загружаем видео…</div>
+        <button class="play-button" type="button" hidden>Смотреть видео</button>
+        <div class="video-error" role="alert" hidden>
+          <p>Видео не загрузилось.</p>
+          <button class="retry" type="button">Попробовать снова</button>
+          <a class="video-direct" target="_blank" rel="noopener">Открыть видео отдельно</a>
+          <button class="confirm-viewed" type="button" hidden>Я посмотрела видео</button>
+        </div>
+      </div>
+      <div class="video-title"><p class="video-name"></p><p class="video-nickname"></p></div>
+    </section>
+    <section class="oracle" hidden aria-label="Предсказание оракула">
+      <div class="oracle-copy">
+        <h1 class="oracle-line" tabindex="-1">Предсказание оракула</h1>
+        <p class="oracle-line">И напоследок — напоминание от оракула!</p>
+        <p class="oracle-line">Дело не в картах, а в том, как ты ими играешь, зай.</p>
+        <img class="oracle-emoji oracle-line" src="assets/oracle-emoji.png" alt="Воздушный поцелуй" draggable="false">
+        <p class="oracle-line">Так что пусть твой 25-й год жизни будет не «как карта ляжет», а «как Аня скажет».</p>
+        <p class="oracle-line">Любим тебя<br>и ясно видим, что всё, чего мы тебе нажелали, обязано сбыться!</p>
+      </div>
+      <div class="oracle-visual" aria-hidden="true">
+        <div class="orb-scene">
+          <img class="oracle-ball" src="assets/oracle.png" alt="" draggable="false">
+          <div class="oracle-orbit">
+            <span class="oracle-star"></span>
+            <span class="oracle-star"></span>
+            <span class="oracle-star"></span>
+            <span class="oracle-star"></span>
+            <span class="oracle-star"></span>
+          </div>
+        </div>
+      </div>
+      <div class="oracle-actions">
+        <button class="oracle-back" type="button">Вернуться к картам</button>
+        <button class="restart" type="button">Начать сначала</button>
+      </div>
+    </section>
+    <div class="sr-only" role="status" aria-live="polite"></div>
+  </main>
+</body>
+</html>

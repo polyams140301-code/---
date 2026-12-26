@@ -1,0 +1,341 @@
+const stage = document.querySelector('.stage');
+const openButton = document.querySelector('.open-button');
+const pullButton = document.querySelector('.pull-button');
+const hint = document.querySelector('.hint');
+const hintText = document.querySelector('.hint-text');
+const spread = document.querySelector('.spread');
+const cards = [...document.querySelectorAll('.card')];
+const videoScreen = document.querySelector('.video-screen');
+const video = videoScreen.querySelector('video');
+const playButton = document.querySelector('.play-button');
+const errorPanel = document.querySelector('.video-error');
+const loadingPanel = document.querySelector('.video-loading');
+const directVideo = document.querySelector('.video-direct');
+const confirmViewed = document.querySelector('.confirm-viewed');
+const oracle = document.querySelector('.oracle');
+const status = document.querySelector('.sr-only[role="status"]');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const storageKey = 'anya-birthday-watched-v2';
+
+const testSources = [
+  { src: 'videos/test.mp4', type: 'video/mp4; codecs="avc1.42C01F, mp4a.40.2"' },
+  { src: 'videos/test.webm', type: 'video/webm; codecs="vp8, opus"' }
+];
+const videoSources = {
+  liza: [
+    { src: 'videos/liza.mp4', type: testSources[0].type },
+    { src: 'videos/liza.webm', type: testSources[1].type }
+  ],
+  polya: [
+    { src: 'videos/polya.mp4', type: 'video/mp4; codecs="avc1.64001F, mp4a.40.2"' },
+    { src: 'videos/polya.webm', type: testSources[1].type }
+  ],
+  nina: [
+    { src: 'videos/nina.mp4', type: testSources[0].type },
+    { src: 'videos/nina.webm', type: testSources[1].type }
+  ],
+  yulia: [
+    { src: 'videos/yulia.mp4', type: testSources[0].type },
+    { src: 'videos/yulia.webm', type: testSources[1].type }
+  ]
+};
+const predictions = Object.fromEntries(cards.map(card => [card.dataset.card, {
+  name: card.querySelector('.card-name').textContent,
+  nickname: card.querySelector('.card-nickname').textContent,
+  sources: videoSources[card.dataset.card]
+}]));
+
+let watched = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
+  watched = new Set(Object.keys(predictions).filter(id => saved[id] === predictions[id].sources[0].src));
+} catch { /* Private browsing or invalid saved data. */ }
+
+let activeCard = null;
+let playbackToken = 0;
+let mediaAttempt = 0;
+let availableSources = [];
+let sourceIndex = -1;
+let loadingTimer = 0;
+let dragStart = null;
+let moved = false;
+let dealTimer = 0;
+let returnTimer = 0;
+
+function state() { return stage.dataset.state; }
+function setState(value) { stage.dataset.state = value; }
+function duration(ms) { return reducedMotion.matches ? 0 : ms; }
+
+function updateCards() {
+  cards.forEach(card => {
+    const seen = watched.has(card.dataset.card);
+    const prediction = predictions[card.dataset.card];
+    card.classList.toggle('watched', seen);
+    card.setAttribute('aria-label', `${prediction.name} — ${prediction.nickname}${seen ? ', просмотрено, можно повторить' : ''}`);
+  });
+}
+
+function openDeck() {
+  if (state() !== 'closed') return;
+  openButton.hidden = true;
+  setState('opening');
+  setTimeout(() => {
+    if (state() !== 'opening') return;
+    setState('opened');
+    pullButton.hidden = false;
+    hintText.textContent = 'Потяни карту вверх';
+    status.textContent = 'Колода открыта. Потяни карту вверх или нажми на неё.';
+    pullButton.focus({ preventScroll: true });
+  }, duration(760));
+}
+
+function deal() {
+  if (state() !== 'opened') return;
+  pullButton.hidden = true;
+  dragStart = null;
+  moved = false;
+  stage.classList.remove('dragging');
+  stage.style.setProperty('--pull', '-40px');
+  setState('dealing');
+  dealTimer = setTimeout(showSpread, duration(1420));
+}
+
+function showSpread() {
+  clearTimeout(dealTimer);
+  stage.style.removeProperty('--pull');
+  oracle.hidden = true;
+  setState('spread');
+  hintText.textContent = 'Чьё поздравление‑предсказание хочешь узнать?';
+  hint.disabled = true;
+  spread.inert = false;
+  updateCards();
+  status.textContent = 'Выбери одну из четырёх карт.';
+}
+
+function resetPlayer() {
+  playbackToken++;
+  mediaAttempt++;
+  clearTimeout(returnTimer);
+  stopLoading();
+  activeCard?.classList.remove('selected');
+  activeCard = null;
+  availableSources = [];
+  sourceIndex = -1;
+  if (video.webkitDisplayingFullscreen && video.webkitExitFullscreen) video.webkitExitFullscreen();
+  if (document.fullscreenElement && videoScreen.contains(document.fullscreenElement)) {
+    Promise.resolve(document.exitFullscreen?.()).catch(() => {});
+  }
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  videoScreen.classList.remove('visible');
+  videoScreen.hidden = true;
+  playButton.hidden = true;
+  errorPanel.hidden = true;
+  confirmViewed.hidden = true;
+}
+
+function stopLoading() {
+  clearTimeout(loadingTimer);
+  loadingTimer = 0;
+  loadingPanel.hidden = true;
+}
+
+function startLoading() {
+  if (!activeCard || state() !== 'video' || !errorPanel.hidden || !playButton.hidden) return;
+  loadingPanel.hidden = false;
+  if (loadingTimer) return;
+  const attempt = mediaAttempt;
+  loadingTimer = setTimeout(() => {
+    loadingTimer = 0;
+    if (activeCard && state() === 'video' && attempt === mediaAttempt) nextSource();
+  }, 15000);
+}
+
+function showVideoError() {
+  stopLoading();
+  video.pause();
+  playButton.hidden = true;
+  errorPanel.hidden = false;
+}
+
+function nextSource() {
+  if (!activeCard || state() !== 'video') return;
+  stopLoading();
+  if (sourceIndex + 1 >= availableSources.length) {
+    showVideoError();
+    return;
+  }
+  mediaAttempt++;
+  sourceIndex++;
+  errorPanel.hidden = true;
+  playButton.hidden = true;
+  video.src = availableSources[sourceIndex].src;
+  video.load();
+  tryPlay();
+}
+
+function beginPlayback(prediction) {
+  const supported = prediction.sources.filter(source => video.canPlayType(source.type));
+  availableSources = supported.length ? supported : prediction.sources;
+  sourceIndex = -1;
+  directVideo.href = prediction.sources[0].src;
+  confirmViewed.hidden = true;
+  nextSource();
+}
+
+function tryPlay() {
+  if (!activeCard || state() !== 'video') return;
+  const attempt = mediaAttempt;
+  errorPanel.hidden = true;
+  playButton.hidden = true;
+  video.muted = false;
+  if (video.readyState < 3) startLoading();
+  Promise.resolve(video.play()).catch(error => {
+    if (attempt !== mediaAttempt || !activeCard || state() !== 'video') return;
+    if (error.name === 'NotSupportedError') {
+      nextSource();
+    } else if (errorPanel.hidden && video.paused) {
+      stopLoading();
+      playButton.hidden = false;
+    }
+  });
+}
+
+function selectCard(card) {
+  if (state() !== 'spread') return;
+  const prediction = predictions[card.dataset.card];
+  activeCard = card;
+  card.classList.add('selected');
+  setState('video');
+  spread.inert = true;
+  videoScreen.hidden = false;
+  videoScreen.querySelector('.video-name').textContent = prediction.name;
+  videoScreen.querySelector('.video-nickname').textContent = prediction.nickname;
+  playbackToken++;
+  const token = playbackToken;
+  beginPlayback(prediction);
+  setTimeout(() => {
+    if (token !== playbackToken) return;
+    videoScreen.classList.add('visible');
+    videoScreen.querySelector('.back').focus({ preventScroll: true });
+  }, duration(650));
+}
+
+function returnToSpread(completed = false) {
+  if (state() !== 'video') return;
+  const previous = activeCard;
+  resetPlayer();
+  if (completed && watched.size === Object.keys(predictions).length) {
+    showOracle();
+  } else {
+    showSpread();
+    previous?.focus({ preventScroll: true });
+  }
+}
+
+function showOracle() {
+  setState('oracle');
+  spread.inert = true;
+  oracle.hidden = false;
+  oracle.scrollTop = 0;
+  status.textContent = 'Все предсказания просмотрены. Послание оракула.';
+  oracle.querySelector('h1').focus({ preventScroll: true });
+}
+
+function restart() {
+  watched.clear();
+  try { localStorage.removeItem(storageKey); } catch {}
+  updateCards();
+  oracle.hidden = true;
+  spread.inert = true;
+  hint.disabled = false;
+  hintText.textContent = 'Открой поздравительную колоду';
+  openButton.hidden = false;
+  pullButton.hidden = true;
+  setState('closed');
+  openButton.focus({ preventScroll: true });
+}
+
+openButton.addEventListener('click', openDeck);
+hint.addEventListener('click', () => {
+  if (state() === 'closed') openDeck();
+  else if (state() === 'opened') deal();
+});
+
+pullButton.addEventListener('pointerdown', event => {
+  if (state() !== 'opened') return;
+  dragStart = event.clientY;
+  moved = false;
+  stage.classList.add('dragging');
+  pullButton.setPointerCapture(event.pointerId);
+});
+pullButton.addEventListener('pointermove', event => {
+  if (dragStart === null || state() !== 'opened') return;
+  const distance = Math.max(0, dragStart - event.clientY);
+  moved ||= distance > 6;
+  stage.style.setProperty('--pull', '-' + Math.min(90, distance) + 'px');
+  if (distance >= 32) deal();
+});
+pullButton.addEventListener('pointerup', () => {
+  dragStart = null;
+  stage.classList.remove('dragging');
+  if (state() === 'opened') stage.style.removeProperty('--pull');
+});
+pullButton.addEventListener('pointercancel', () => {
+  dragStart = null;
+  moved = false;
+  stage.classList.remove('dragging');
+  if (state() === 'opened') stage.style.removeProperty('--pull');
+});
+pullButton.addEventListener('click', () => {
+  if (!moved) deal();
+  moved = false;
+});
+
+spread.addEventListener('animationend', event => {
+  if (state() === 'dealing' && event.animationName === 'toss-card' && event.target.dataset.card === 'yulia') {
+    showSpread();
+  }
+});
+
+cards.forEach(card => card.addEventListener('click', () => selectCard(card)));
+videoScreen.querySelector('.back').addEventListener('click', () => returnToSpread());
+playButton.addEventListener('click', tryPlay);
+videoScreen.querySelector('.retry').addEventListener('click', () => {
+  if (!activeCard) return;
+  beginPlayback(predictions[activeCard.dataset.card]);
+});
+directVideo.addEventListener('click', () => { confirmViewed.hidden = false; });
+confirmViewed.addEventListener('click', finishVideo);
+video.addEventListener('canplay', stopLoading);
+video.addEventListener('playing', () => {
+  stopLoading();
+  playButton.hidden = true;
+  errorPanel.hidden = true;
+});
+video.addEventListener('waiting', () => { if (!video.paused) startLoading(); });
+video.addEventListener('stalled', () => { if (!video.paused) startLoading(); });
+video.addEventListener('pause', () => { if (video.readyState >= 2) stopLoading(); });
+video.addEventListener('error', () => {
+  if (!activeCard || state() !== 'video' || !video.error || video.error.code === 1) return;
+  nextSource();
+});
+function finishVideo() {
+  if (!activeCard || state() !== 'video') return;
+  stopLoading();
+  watched.add(activeCard.dataset.card);
+  try {
+    const saved = Object.fromEntries([...watched].map(id => [id, predictions[id].sources[0].src]));
+    localStorage.setItem(storageKey, JSON.stringify(saved));
+  } catch {}
+  clearTimeout(returnTimer);
+  returnTimer = setTimeout(() => returnToSpread(true), duration(450));
+}
+video.addEventListener('ended', finishVideo);
+oracle.querySelector('.oracle-back').addEventListener('click', showSpread);
+oracle.querySelector('.restart').addEventListener('click', restart);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && state() === 'video') returnToSpread();
+});
+updateCards();
