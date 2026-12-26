@@ -113,6 +113,7 @@ function showSpread() {
 }
 
 function resetPlayer() {
+  video.muted = true;
   playbackToken++;
   mediaAttempt++;
   clearTimeout(returnTimer);
@@ -185,7 +186,12 @@ function beginPlayback(prediction) {
 }
 
 function tryPlay() {
-  if (!activeCard || state() !== 'video') return;
+  if (!activeCard || state() !== 'video' || !videoScreen.classList.contains('visible')) return;
+  if (document.hidden) {
+    stopLoading();
+    playButton.hidden = false;
+    return;
+  }
   const attempt = mediaAttempt;
   errorPanel.hidden = true;
   playButton.hidden = true;
@@ -209,16 +215,22 @@ function selectCard(card) {
   card.classList.add('selected');
   setState('video');
   spread.inert = true;
-  videoScreen.hidden = false;
   videoScreen.querySelector('.video-name').textContent = prediction.name;
   videoScreen.querySelector('.video-nickname').textContent = prediction.nickname;
   playbackToken++;
   const token = playbackToken;
-  beginPlayback(prediction);
   setTimeout(() => {
     if (token !== playbackToken) return;
+    videoScreen.hidden = false;
+    // Start the fade before attaching any media to the player.
+    void videoScreen.offsetWidth;
     videoScreen.classList.add('visible');
     videoScreen.querySelector('.back').focus({ preventScroll: true });
+    setTimeout(() => {
+      if (token === playbackToken && activeCard === card && state() === 'video') {
+        beginPlayback(prediction);
+      }
+    }, duration(300));
   }, duration(650));
 }
 
@@ -299,6 +311,16 @@ spread.addEventListener('animationend', event => {
   }
 });
 
+video.muted = true;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && activeCard) {
+    video.pause();
+    stopLoading();
+  }
+});
+window.addEventListener('pagehide', () => {
+  if (activeCard) returnToSpread();
+});
 cards.forEach(card => card.addEventListener('click', () => selectCard(card)));
 videoScreen.querySelector('.back').addEventListener('click', () => returnToSpread());
 playButton.addEventListener('click', tryPlay);
