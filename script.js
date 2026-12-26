@@ -15,7 +15,6 @@ const confirmViewed = document.querySelector('.confirm-viewed');
 const oracle = document.querySelector('.oracle');
 const status = document.querySelector('.sr-only[role="status"]');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const storageKey = 'anya-birthday-watched-v2';
 
 const testSources = [
   { src: 'videos/test.mp4', type: 'video/mp4; codecs="avc1.42C01F, mp4a.40.2"' },
@@ -45,11 +44,9 @@ const predictions = Object.fromEntries(cards.map(card => [card.dataset.card, {
   sources: videoSources[card.dataset.card]
 }]));
 
-let watched = new Set();
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
-  watched = new Set(Object.keys(predictions).filter(id => saved[id] === predictions[id].sources[0].src));
-} catch { /* Private browsing or invalid saved data. */ }
+// Each new visit and each completed round starts with a fresh deck.
+const watched = new Set();
+try { localStorage.removeItem('anya-birthday-watched-v2'); } catch {}
 
 let activeCard = null;
 let playbackToken = 0;
@@ -104,6 +101,7 @@ function showSpread() {
   clearTimeout(dealTimer);
   stage.style.removeProperty('--pull');
   oracle.hidden = true;
+  spread.hidden = false;
   setState('spread');
   hintText.textContent = 'Чьё поздравление‑предсказание хочешь узнать?';
   hint.disabled = true;
@@ -209,7 +207,7 @@ function tryPlay() {
 }
 
 function selectCard(card) {
-  if (state() !== 'spread') return;
+  if (state() !== 'spread' || spread.inert) return;
   const prediction = predictions[card.dataset.card];
   activeCard = card;
   card.classList.add('selected');
@@ -234,20 +232,30 @@ function selectCard(card) {
   }, duration(650));
 }
 
-function returnToSpread(completed = false) {
+function returnToSpread() {
   if (state() !== 'video') return;
   const previous = activeCard;
   resetPlayer();
-  if (completed && watched.size === Object.keys(predictions).length) {
+  if (watched.size === Object.keys(predictions).length) {
     showOracle();
   } else {
     showSpread();
-    previous?.focus({ preventScroll: true });
+    // The returning card temporarily covers neighbouring hit targets.
+    spread.inert = true;
+    const token = playbackToken;
+    setTimeout(() => {
+      if (state() !== 'spread' || token !== playbackToken) return;
+      spread.inert = false;
+      previous?.focus({ preventScroll: true });
+    }, duration(850));
   }
 }
 
 function showOracle() {
+  spread.hidden = true;
   setState('oracle');
+  watched.clear();
+  updateCards();
   spread.inert = true;
   oracle.hidden = false;
   oracle.scrollTop = 0;
@@ -257,9 +265,9 @@ function showOracle() {
 
 function restart() {
   watched.clear();
-  try { localStorage.removeItem(storageKey); } catch {}
   updateCards();
   oracle.hidden = true;
+  spread.hidden = false;
   spread.inert = true;
   hint.disabled = false;
   hintText.textContent = 'Открой поздравительную колоду';
@@ -321,6 +329,12 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => {
   if (activeCard) returnToSpread();
 });
+window.addEventListener('pageshow', event => {
+  if (event.persisted && state() === 'spread') {
+    watched.clear();
+    updateCards();
+  }
+});
 cards.forEach(card => card.addEventListener('click', () => selectCard(card)));
 videoScreen.querySelector('.back').addEventListener('click', () => returnToSpread());
 playButton.addEventListener('click', tryPlay);
@@ -347,12 +361,8 @@ function finishVideo() {
   if (!activeCard || state() !== 'video') return;
   stopLoading();
   watched.add(activeCard.dataset.card);
-  try {
-    const saved = Object.fromEntries([...watched].map(id => [id, predictions[id].sources[0].src]));
-    localStorage.setItem(storageKey, JSON.stringify(saved));
-  } catch {}
   clearTimeout(returnTimer);
-  returnTimer = setTimeout(() => returnToSpread(true), duration(450));
+  returnTimer = setTimeout(() => returnToSpread(), duration(450));
 }
 video.addEventListener('ended', finishVideo);
 oracle.querySelector('.oracle-back').addEventListener('click', showSpread);
