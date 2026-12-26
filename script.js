@@ -88,13 +88,24 @@ function openDeck() {
 
 function deal() {
   if (state() !== 'opened') return;
+  // Measure the mouth of the open box before the deck starts moving.
+  const box = stage.querySelector('.pack').getBoundingClientRect();
+  const table = stage.getBoundingClientRect();
+  const origin = box.top - table.top + box.height * .07;
+  for (const card of cards) {
+    const style = getComputedStyle(card);
+    const x = parseFloat(style.getPropertyValue('--x'));
+    const y = parseFloat(style.getPropertyValue('--y'));
+    card.style.setProperty('--flight-x', (50 - x) * table.width / 100 + 'px');
+    card.style.setProperty('--flight-y', origin - y * table.height / 100 + 'px');
+  }
   pullButton.hidden = true;
   dragStart = null;
   moved = false;
   stage.classList.remove('dragging');
   stage.style.setProperty('--pull', '-40px');
   setState('dealing');
-  dealTimer = setTimeout(showSpread, duration(1420));
+  dealTimer = setTimeout(showSpread, reducedMotion.matches ? 1020 : 1480);
 }
 
 function showSpread() {
@@ -314,7 +325,7 @@ pullButton.addEventListener('click', () => {
 });
 
 spread.addEventListener('animationend', event => {
-  if (state() === 'dealing' && event.animationName === 'toss-card' && event.target.dataset.card === 'yulia') {
+  if (state() === 'dealing' && ['toss-card', 'deal-flat'].includes(event.animationName) && event.target.dataset.card === 'yulia') {
     showSpread();
   }
 });

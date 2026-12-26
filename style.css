@@ -61,7 +61,7 @@ button:focus-visible { outline: 2px solid #fff8e9; outline-offset: 5px; }
 .spread { position: absolute; inset: 0; pointer-events: none; }
 .card {
   --x: 50%; --y: 50%; --rot: 0deg; --deal-delay: 0ms;
-  --flight-x: 0cqw; --flight-y: 0cqh; --launch-rot: 0deg; --tilt: 0deg;
+  --launch-rot: 0deg; --tilt: 0deg;
   --slide-x: 0cqw; --slide-y: 0cqh; --impact-rot: 0deg;
   position: absolute; left: 50%; top: 47%; width: 39%; height: 36.5%; height: min(36.5cqh, 68cqw);
   display: grid; place-items: stretch; padding: 0; border: 0; border-radius: var(--card-radius);
@@ -69,10 +69,10 @@ button:focus-visible { outline: 2px solid #fff8e9; outline-offset: 5px; }
   transition: left .85s var(--ease), top .85s var(--ease), transform .85s var(--ease), opacity .45s ease;
   perspective: 900px; pointer-events: none;
 }
-.card[data-card="liza"] { --x: 26%; --y: 18%; width: 34%; --caption-offset: -4cqw; --rot: -6deg; --deal-delay: 0ms; --flight-x: 24cqw; --flight-y: 17cqh; --launch-rot: 12deg; --tilt: 21deg; --slide-x: -2cqw; --slide-y: -1cqh; --impact-rot: -9deg; }
-.card[data-card="polya"] { --x: 69%; --y: 29%; --rot: 9deg; --caption-offset: 4.4cqw; --deal-delay: 105ms; --flight-x: -19cqw; --flight-y: 6cqh; --launch-rot: -14deg; --tilt: -24deg; --slide-x: 2cqw; --slide-y: -.7cqh; --impact-rot: 12deg; }
-.card[data-card="nina"] { --x: 30.5%; --y: 60%; --rot: -16deg; --caption-offset: -13.9cqw; --deal-delay: 210ms; --flight-x: 19.5cqw; --flight-y: -25cqh; --launch-rot: 5deg; --tilt: 26deg; --slide-x: -1.8cqw; --slide-y: 1.3cqh; --impact-rot: -20deg; }
-.card[data-card="yulia"] { --x: 69.5%; --y: 69%; --rot: 14deg; --caption-offset: 7.4cqw; --deal-delay: 315ms; --flight-x: -19.5cqw; --flight-y: -34cqh; --launch-rot: -10deg; --tilt: -20deg; --slide-x: 1.6cqw; --slide-y: 1.4cqh; --impact-rot: 18deg; }
+.card[data-card="liza"] { --x: 26%; --y: 18%; width: 34%; --caption-offset: -4cqw; --rot: -6deg; --deal-delay: 0ms; --launch-rot: 12deg; --tilt: 21deg; --slide-x: -2cqw; --slide-y: -1cqh; --impact-rot: -9deg; }
+.card[data-card="polya"] { --x: 69%; --y: 29%; --rot: 9deg; --caption-offset: 4.4cqw; --deal-delay: 105ms; --launch-rot: -14deg; --tilt: -24deg; --slide-x: 2cqw; --slide-y: -.7cqh; --impact-rot: 12deg; }
+.card[data-card="nina"] { --x: 30.5%; --y: 60%; --rot: -16deg; --caption-offset: -13.9cqw; --deal-delay: 210ms; --launch-rot: 5deg; --tilt: 26deg; --slide-x: -1.8cqw; --slide-y: 1.3cqh; --impact-rot: -20deg; }
+.card[data-card="yulia"] { --x: 69.5%; --y: 69%; --rot: 14deg; --caption-offset: 7.4cqw; --deal-delay: 315ms; --launch-rot: -10deg; --tilt: -20deg; --slide-x: 1.6cqw; --slide-y: 1.4cqh; --impact-rot: 18deg; }
 .card-face {
   display: grid; place-items: center; position: relative; width: 100%; height: 100%; overflow: hidden;
   border-radius: inherit; border: 1px solid #f7f6efbb;
@@ -223,19 +223,29 @@ video { display: block; width: 100%; height: 100%; border-radius: inherit; objec
 .sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 @media (max-aspect-ratio: 9/16) { .stage { width: 100%; } }
 @media (min-aspect-ratio: 9/16) {
-  .card--illustrated[data-card="polya"] { --y: 25.5%; --flight-y: 9.5cqh; }
-  .card--illustrated[data-card="yulia"] { --y: 66%; --flight-y: -31cqh; }
-}
-@supports not (width: 1cqw) {
-  .stage[data-state="dealing"] .card { animation: toss-compatible 900ms both var(--deal-delay); }
-  @keyframes toss-compatible {
-    from { opacity: 0; transform: translate(-50%, -50%) scale(.4) rotate(10deg); }
-    65% { opacity: 1; transform: translate(-50%, -50%) scale(1.04) rotate(var(--rot)); }
-    to { opacity: 1; transform: translate(-50%, -50%) rotate(var(--rot)); }
-  }
+  .card--illustrated[data-card="polya"] { --y: 25.5%; }
+  .card--illustrated[data-card="yulia"] { --y: 66%; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; transition-delay: 0ms !important; }
   .oracle-orbit, .oracle-star, .pull-cue, .hint-arrow { animation: none !important; }
   .oracle-star { transform: translate(-50%,-50%); }
+}
+
+/* A flat, staggered deal for reduced motion and older WebKit. */
+@keyframes deal-flat {
+  from { opacity: 0; transform: translate(-50%, -50%) translate(var(--flight-x), var(--flight-y)) rotate(0deg) scale(.78); }
+  18% { opacity: 1; }
+  to { opacity: 1; transform: translate(-50%, -50%) translate(0px, 0px) rotate(var(--rot)) scale(1); }
+}
+@supports not (width: 1cqw) {
+  .stage[data-state="dealing"] .card { animation: deal-flat 940ms ease-out var(--deal-delay) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage[data-state="dealing"] .deck { transform: none; transition: opacity 240ms ease-out !important; }
+  .stage[data-state="dealing"] .card {
+    animation: deal-flat 620ms cubic-bezier(.25,.55,.25,1) var(--deal-delay) both !important;
+  }
+  .stage[data-state="dealing"] .card-face,
+  .stage[data-state="dealing"] .card-face::after { animation: none !important; }
 }
